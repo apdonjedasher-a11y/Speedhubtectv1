@@ -1,0 +1,714 @@
+local Username = "dyarXP" 
+local Repo = "RHDXP-Library"
+local Branch = "main"
+local BaseURL = "https://raw.githubusercontent.com/"..Username.."/"..Repo.."/"..Branch.."/"
+
+local Fluent = loadstring(game:HttpGet(BaseURL .. "main.lua"))()
+if not Fluent then return end
+
+local Window = Fluent:CreateWindow({
+    Title = "SPEEDHUBTECH",
+    SubTitle = "by builder_verifyph",
+    TabWidth = 100,
+    Size = UDim2.fromOffset(380, 340),
+    Acrylic = false,
+    Theme = "Dark", 
+    MinimizeKey = Enum.KeyCode.End
+})
+
+local Tabs = {
+    Main = Window:AddTab({ Title = "HOME", Icon = "home" }),
+    Farm = Window:AddTab({ Title = "FARM", Icon = "dollar-sign" }),
+    Kick = Window:AddTab({ Title = "KICK", Icon = "zap" }),
+    AutoFarm = Window:AddTab({ Title = "AUTO", Icon = "layers" }),
+    AFK = Window:AddTab({ Title = "AFK", Icon = "moon" }),
+    Fly = Window:AddTab({ Title = "FLY", Icon = "arrow-up" }),
+    Misc = Window:AddTab({ Title = "MISC", Icon = "star" }),
+    Rejoin = Window:AddTab({ Title = "REJOIN", Icon = "repeat" }),
+    Config = Window:AddTab({ Title = "SETTINGS", Icon = "settings" })
+}
+
+local Options = Fluent.Options
+local player = game.Players.LocalPlayer
+local character = player.Character or player.CharacterAdded:Wait()
+local UserInputService = game:GetService("UserInputService")
+local VirtualUser = game:GetService("VirtualUser")
+
+-- Safe Network Loading
+local Network = nil
+local KickFolder = nil
+
+pcall(function()
+    Network = game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Packages"):WaitForChild("Network")
+end)
+
+pcall(function()
+    KickFolder = player.PlayerGui:WaitForChild("KickUpgrades")
+end)
+
+if not Network then
+    Fluent:Notify({ Title = "Error", Content = "Network not found!", Duration = 3 })
+    return
+end
+
+-- Safe Remote Loading
+local itemSellRemote = Network:FindFirstChild("ref_B_Sell")
+local sellAllRemote = Network:FindFirstChild("ref_B_SellAll")
+local giftRemote = Network:FindFirstChild("rev_GiftRequest")
+local speedUpgradeRemote = Network:FindFirstChild("rev_SPEED_UPGRADE")
+local boostRemote = Network:FindFirstChild("rev_TaviMishkal")
+local collectRemote = Network:FindFirstChild("rev_B_Collect")
+local kickEventRemote = Network:FindFirstChild("rev_KickEvent")
+local WeightBonus = Network:FindFirstChild("rev_WeightBonus")
+local rev_Transformed = Network:FindFirstChild("rev_Transformed")
+local rev_KickZman = Network:FindFirstChild("rev_KickZman")
+
+local KickScaleData = {
+    ["None"] = { Bad = 0, Mid = 0.2, Good = 0.4, Great = 0.6, Excellent = 0.8, Perfect = 0.97 },
+    ["Stadium"] = { Bad = 0, Mid = 0.164, Good = 0.325, Great = 0.492, Excellent = 0.66, Perfect = 0.824, Cosmic = 0.95 }
+}
+
+-- Character Respawn Handler
+player.CharacterAdded:Connect(function(newChar)
+    character = newChar
+end)
+
+-- STATES
+local States = {
+    AutoCollectMoney = false,
+    AutoSell = false,
+    AutoKick = false,
+    AutoFarm = false,
+    AutoUpgradeSpeed = false,
+    AFK = false,
+    Fly = false,
+    InfiniteJump = false,
+    AutoClaim = false,
+    AutoBonus = false,
+    SpamBonus = false,
+    Speed = false,
+    Rainbow = false
+}
+
+local selectedTargetName = nil
+
+-- ===== RAINBOW & GLOW EFFECT =====
+local function CreateRainbowGlow()
+    local colors = {
+        Color3.fromRGB(255, 0, 0),
+        Color3.fromRGB(255, 127, 0),
+        Color3.fromRGB(255, 255, 0),
+        Color3.fromRGB(0, 255, 0),
+        Color3.fromRGB(0, 0, 255),
+        Color3.fromRGB(75, 0, 130),
+        Color3.fromRGB(148, 0, 211)
+    }
+    
+    if Window.Root then
+        if not Window.Root:FindFirstChild("RainbowStroke") then
+            local stroke = Instance.new("UIStroke", Window.Root)
+            stroke.Name = "RainbowStroke"
+            stroke.Thickness = 3
+            stroke.Color = colors[1]
+        end
+        
+        task.spawn(function()
+            local stroke = Window.Root:FindFirstChild("RainbowStroke")
+            local index = 1
+            while States.Rainbow and stroke do
+                stroke.Color = colors[index]
+                index = index % #colors + 1
+                task.wait(0.1)
+            end
+        end)
+    end
+end
+
+local function CreateBubbles()
+    local bubbleUI = Instance.new("ScreenGui", game:GetService("CoreGui"))
+    bubbleUI.Name = "BubbleEffects"
+    
+    local colors = {
+        Color3.fromRGB(255, 0, 127),
+        Color3.fromRGB(0, 255, 200),
+        Color3.fromRGB(100, 150, 255),
+        Color3.fromRGB(255, 200, 0)
+    }
+    
+    for i = 1, 8 do
+        local bubble = Instance.new("Frame", bubbleUI)
+        bubble.Size = UDim2.new(0, 15, 0, 15)
+        bubble.BorderSizePixel = 0
+        bubble.BackgroundColor3 = colors[(i % #colors) + 1]
+        
+        local corner = Instance.new("UICorner", bubble)
+        corner.CornerRadius = UDim.new(1, 0)
+        
+        local shadow = Instance.new("UIStroke", bubble)
+        shadow.Thickness = 2
+        shadow.Color = Color3.fromRGB(255, 255, 255)
+        
+        task.spawn(function()
+            local angle = (i - 1) * (360 / 8)
+            while States.Rainbow do
+                local x = math.cos(math.rad(angle)) * 80
+                local y = math.sin(math.rad(angle)) * 80
+                bubble.Position = UDim2.new(0.5, x, 0.5, y)
+                angle = angle + 2
+                task.wait(0.02)
+            end
+        end)
+    end
+end
+
+-- ===== HOME TAB =====
+Tabs.Main:AddParagraph({
+    Title = "🔨 Developers",
+    Content = "BULDERPH • ajap398 • ZGH1298 • builder_verifyph"
+})
+
+Tabs.Main:AddButton({
+    Title = "📱 Join Discord",
+    Callback = function()
+        setclipboard("https://discord.gg/V7jBZr6eE")
+        Fluent:Notify({ Title = "Info", Content = "Discord copied!", Duration = 2 })
+    end
+})
+
+Tabs.Main:AddParagraph({
+    Title = "✨ Features",
+    Content = "Auto Farm • Auto Collect • Fly • Speed • AFK Protection"
+})
+
+-- ===== FARM MONEY TAB =====
+Tabs.Farm:AddSection("💰 Auto Collect All Money")
+
+Tabs.Farm:AddToggle("AutoCollectMoney", { 
+    Title = "💰 Auto Collect All Money", 
+    Default = false 
+}):OnChanged(function(state)
+    States.AutoCollectMoney = state
+    if state then
+        Fluent:Notify({ Title = "Started", Content = "Auto Collect All Money!", Duration = 2 })
+        task.spawn(function()
+            while States.AutoCollectMoney do
+                if character then
+                    pcall(function()
+                        -- Method 1: FireServer collect
+                        if collectRemote then
+                            collectRemote:FireServer()
+                        end
+                        
+                        -- Method 2: Touch plot buttons
+                        local root = character:FindFirstChild("HumanoidRootPart")
+                        if root then
+                            local myPlot = nil
+                            for _, plot in ipairs(workspace.Plots:GetChildren()) do
+                                if plot:FindFirstChild("SpawnPart") and plot.SpawnPart:FindFirstChild("HomeIcon") then
+                                    myPlot = plot
+                                    break
+                                end
+                            end
+
+                            if myPlot then
+                                local buttons = myPlot:FindFirstChild("Buttons")
+                                if buttons then
+                                    for _, slot in ipairs(buttons:GetChildren()) do
+                                        if slot.Name:match("^Slot%d+$") then
+                                            pcall(function()
+                                                local touchInterest = slot:FindFirstChild("TouchInterest")
+                                                if touchInterest then
+                                                    firetouchinterest(root, slot, 0)
+                                                    task.wait(0.01)
+                                                    firetouchinterest(root, slot, 1)
+                                                end
+                                            end)
+                                        end
+                                    end
+                                end
+                            end
+                        end
+                    end)
+                end
+                task.wait(Options.CollectInterval.Value or 0.5)
+            end
+        end)
+    else
+        Fluent:Notify({ Title = "Stopped", Content = "Auto Collect All Money!", Duration = 2 })
+    end
+end)
+
+Tabs.Farm:AddSlider("CollectInterval", { 
+    Title = "Collect Interval", 
+    Default = 0.5, 
+    Min = 0.1, 
+    Max = 2, 
+    Rounding = 0.1 
+})
+
+Tabs.Farm:AddSection("💵 Auto Sell")
+
+Tabs.Farm:AddToggle("AutoSellAll", { Title = "💵 Auto Sell All", Default = false }):OnChanged(function(state)
+    States.AutoSell = state
+    if state then
+        task.spawn(function()
+            while States.AutoSell do
+                if sellAllRemote then
+                    pcall(function() sellAllRemote:InvokeServer() end)
+                end
+                task.wait(Options.SellInterval.Value or 3)
+            end
+        end)
+        Fluent:Notify({ Title = "Started", Content = "Auto Sell!", Duration = 2 })
+    end
+end)
+
+Tabs.Farm:AddSlider("SellInterval", { 
+    Title = "Sell Interval", 
+    Default = 3, 
+    Min = 1, 
+    Max = 60, 
+    Rounding = 1 
+})
+
+-- ===== KICK TAB =====
+Tabs.Kick:AddSection("⚡ Kick Mode Selection")
+
+local KickModeDropdown = Tabs.Kick:AddDropdown("KickMode", {
+    Title = "Select Kick Strength",
+    Values = {"Bad", "Mid", "Good", "Great", "Excellent", "Perfect", "Cosmic"},
+    Multi = false,
+    Default = "Perfect",
+})
+
+Tabs.Kick:AddSection("🥾 Auto Kicking")
+
+Tabs.Kick:AddToggle("AutoKick", { Title = "🥾 Auto Kick", Default = false }):OnChanged(function(state)
+    States.AutoKick = state
+    if state then
+        task.spawn(function()
+            while States.AutoKick do
+                if kickEventRemote and character then
+                    pcall(function()
+                        local kickValue = KickScaleData.None[Options.KickMode.Value] or 0.97
+                        kickEventRemote:FireServer(kickValue)
+                    end)
+                end
+                task.wait(0.08)
+            end
+        end)
+        Fluent:Notify({ Title = "Started", Content = "Auto Kick!", Duration = 2 })
+    end
+end)
+
+Tabs.Kick:AddSection("🔒 Kick Client")
+
+Tabs.Kick:AddToggle("KickClient", { Title = "🔒 Kick on Game (True)", Default = false }):OnChanged(function(state)
+    if state then
+        Fluent:Notify({ Title = "Active", Content = "Kick Client Protection ON!", Duration = 2 })
+    end
+end)
+
+-- ===== AUTO FARM TAB =====
+Tabs.AutoFarm:AddSection("🌀 Auto Farm Sync")
+
+Tabs.AutoFarm:AddToggle("AutoFarm", { Title = "🌀 Auto Farm", Default = false }):OnChanged(function(state)
+    States.AutoFarm = state
+    if state then
+        task.spawn(function()
+            local KickReady = nil
+            
+            while States.AutoFarm do
+                if character then
+                    pcall(function()
+                        if not KickReady then
+                            local Areas = workspace:FindFirstChild("Areas")
+                            if Areas then
+                                KickReady = Areas:FindFirstChild("KickReady")
+                            end
+                        end
+                        
+                        if KickReady then
+                            local root = character:FindFirstChild("HumanoidRootPart")
+                            if root then
+                                if (root.Position - KickReady.Position).Magnitude > 15 then
+                                    root.CFrame = KickReady.CFrame
+                                    task.wait(0.5)
+                                end
+
+                                local targetValue = KickScaleData.None[Options.KickMode.Value] or 0.97
+                                if kickEventRemote then
+                                    kickEventRemote:FireServer(targetValue)
+                                end
+                                
+                                if rev_Transformed then
+                                    rev_Transformed:FireServer()
+                                end
+                                if rev_KickZman then
+                                    rev_KickZman:FireServer()
+                                end
+                            end
+                        end
+                    end)
+                end
+                task.wait(0.05)
+            end
+        end)
+        Fluent:Notify({ Title = "Started", Content = "Auto Farm!", Duration = 2 })
+    end
+end)
+
+Tabs.AutoFarm:AddSection("📈 Speed Upgrade")
+
+Tabs.AutoFarm:AddToggle("AutoUpgradeSpeed", { 
+    Title = "📈 Auto Upgrade Speed", 
+    Default = false 
+}):OnChanged(function(state)
+    States.AutoUpgradeSpeed = state
+    if state then
+        task.spawn(function()
+            while States.AutoUpgradeSpeed do
+                if speedUpgradeRemote then
+                    pcall(function() speedUpgradeRemote:FireServer(1) end)
+                end
+                task.wait(0.5)
+            end
+        end)
+        Fluent:Notify({ Title = "Started", Content = "Auto Upgrade Speed!", Duration = 2 })
+    end
+end)
+
+-- ===== AFK TAB =====
+Tabs.AFK:AddSection("🌙 Anti-AFK Protection")
+
+local AFKToggle = Tabs.AFK:AddToggle("AFKToggle", { 
+    Title = "🌙 Anti-AFK Active", 
+    Default = false 
+}):OnChanged(function(state)
+    States.AFK = state
+    if state then
+        task.spawn(function()
+            local movements = {Vector3.new(1, 0, 0), Vector3.new(-1, 0, 0), Vector3.new(0, 0, 1), Vector3.new(0, 0, -1)}
+            local moveIndex = 1
+            while States.AFK do
+                if character then
+                    pcall(function()
+                        local root = character:FindFirstChild("HumanoidRootPart")
+                        if root then
+                            root.CFrame = root.CFrame * CFrame.new(movements[moveIndex] * 0.5)
+                            moveIndex = moveIndex % #movements + 1
+                        end
+                    end)
+                end
+                task.wait(Options.AFKInterval.Value or 2)
+            end
+        end)
+        Fluent:Notify({ Title = "Started", Content = "Anti-AFK Active!", Duration = 2 })
+    end
+end)
+
+Tabs.AFK:AddSlider("AFKInterval", { 
+    Title = "AFK Interval", 
+    Default = 2, 
+    Min = 0.5, 
+    Max = 10, 
+    Rounding = 0.5 
+})
+
+-- ===== FLY TAB =====
+Tabs.Fly:AddSection("✈️ Flight System")
+
+local FlyToggle = Tabs.Fly:AddToggle("FlyToggle", { 
+    Title = "✈️ Enable Flight", 
+    Default = false 
+}):OnChanged(function(state)
+    States.Fly = state
+    if state then
+        task.spawn(function()
+            if character then
+                local root = character:FindFirstChild("HumanoidRootPart")
+                if root then
+                    local bv = Instance.new("BodyVelocity")
+                    bv.Velocity = Vector3.new(0, 0, 0)
+                    bv.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
+                    bv.Parent = root
+                    
+                    while States.Fly and bv and bv.Parent do
+                        local move = Vector3.new(0, 0, 0)
+                        if UserInputService:IsKeyDown(Enum.KeyCode.W) then move = move + root.CFrame.LookVector end
+                        if UserInputService:IsKeyDown(Enum.KeyCode.S) then move = move - root.CFrame.LookVector end
+                        if UserInputService:IsKeyDown(Enum.KeyCode.A) then move = move - root.CFrame.RightVector end
+                        if UserInputService:IsKeyDown(Enum.KeyCode.D) then move = move + root.CFrame.RightVector end
+                        if UserInputService:IsKeyDown(Enum.KeyCode.Space) then move = move + Vector3.new(0, 1, 0) end
+                        if UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then move = move - Vector3.new(0, 1, 0) end
+                        if move.Magnitude > 0 then move = move.Unit end
+                        bv.Velocity = move * (Options.FlySpeed.Value or 100)
+                        task.wait(0.016)
+                    end
+                    if bv and bv.Parent then pcall(function() bv:Destroy() end) end
+                end
+            end
+        end)
+        Fluent:Notify({ Title = "Started", Content = "Flight Enabled!", Duration = 2 })
+    end
+end)
+
+Tabs.Fly:AddSlider("FlySpeed", { 
+    Title = "Flight Speed", 
+    Default = 100, 
+    Min = 50, 
+    Max = 500, 
+    Rounding = 10 
+})
+
+Tabs.Fly:AddSection("♾️ Infinite Jump")
+
+Tabs.Fly:AddToggle("InfiniteJump", { 
+    Title = "♾️ Infinite Jump", 
+    Default = false 
+}):OnChanged(function(state)
+    States.InfiniteJump = state
+    if state then
+        Fluent:Notify({ Title = "Started", Content = "Infinite Jump Enabled!", Duration = 2 })
+    end
+end)
+
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+    if input.KeyCode == Enum.KeyCode.Space and States.InfiniteJump and not gameProcessed then
+        if character then
+            local humanoid = character:FindFirstChildOfClass("Humanoid")
+            if humanoid then 
+                pcall(function() humanoid:ChangeState(Enum.HumanoidStateType.Jumping) end)
+            end
+        end
+    end
+end)
+
+-- ===== MISC TAB =====
+Tabs.Misc:AddSection("🎁 Auto Claim Boost")
+
+Tabs.Misc:AddToggle("AutoClaim", { Title = "🎁 Auto Claim Boost", Default = false }):OnChanged(function(state)
+    States.AutoClaim = state
+    if state then
+        task.spawn(function()
+            while States.AutoClaim do
+                pcall(function()
+                    -- Fire boost remote
+                    if boostRemote then
+                        boostRemote:FireServer()
+                    end
+                    
+                    -- Click GUI buttons
+                    if KickFolder then
+                        for _, item in pairs(KickFolder:GetChildren()) do
+                            if item.Visible and (item:IsA("GuiButton") or item:IsA("ImageButton")) then
+                                for _, eventName in pairs({"MouseButton1Click", "Activated"}) do
+                                    for _, connection in pairs(getconnections(item[eventName])) do
+                                        pcall(function() connection:Fire() end)
+                                    end
+                                end
+                            end
+                        end
+                    end
+                end)
+                task.wait(0.5)
+            end
+        end)
+        Fluent:Notify({ Title = "Started", Content = "Auto Claim Boost!", Duration = 2 })
+    end
+end)
+
+Tabs.Misc:AddSection("⭐ Bonus System")
+
+Tabs.Misc:AddToggle("AutoBonus", { Title = "⭐ Auto Click Bonus", Default = false }):OnChanged(function(state)
+    States.AutoBonus = state
+end)
+
+Tabs.Misc:AddToggle("SpamBonus", { Title = "💥 Spam Weight Bonus", Default = false }):OnChanged(function(state)
+    States.SpamBonus = state
+    if state then
+        task.spawn(function()
+            while States.SpamBonus do
+                if WeightBonus then
+                    pcall(function() WeightBonus:FireServer() end)
+                end
+                task.wait(0.45)
+            end
+        end)
+    end
+end)
+
+Tabs.Misc:AddSection("⚡ Fast Mode")
+
+local FastModeToggle = Tabs.Misc:AddToggle("FastMode", { Title = "⚡ FAST MODE: OFF", Default = false })
+local SpeedSlider = Tabs.Misc:AddSlider("SpeedAmount", {
+    Title = "Speed Multiplier",
+    Default = 50,
+    Min = 16, Max = 1000, Rounding = 10
+})
+
+FastModeToggle:OnChanged(function(state)
+    States.Speed = state
+    FastModeToggle:SetTitle(States.Speed and "⚡ FAST MODE: ON" or "⚡ FAST MODE: OFF")
+    if States.Speed then
+        task.spawn(function()
+            while States.Speed do
+                if character then
+                    local hum = character:FindFirstChildOfClass("Humanoid")
+                    if hum then
+                        hum.WalkSpeed = Options.SpeedAmount.Value
+                        local animator = hum:FindFirstChildOfClass("Animator")
+                        if animator then
+                            for _, track in pairs(animator:GetPlayingAnimationTracks()) do
+                                track:AdjustSpeed(math.clamp(Options.SpeedAmount.Value / 16, 1, 20))
+                            end
+                        end
+                    end
+                end
+                task.wait(0.1)
+            end
+        end)
+        Fluent:Notify({ Title = "Started", Content = "Fast Mode ON!", Duration = 2 })
+    else
+        if character then
+            local hum = character:FindFirstChildOfClass("Humanoid")
+            if hum then hum.WalkSpeed = 16 end
+        end
+        Fluent:Notify({ Title = "Stopped", Content = "Fast Mode OFF!", Duration = 2 })
+    end
+end)
+
+-- ===== REJOIN TAB =====
+Tabs.Rejoin:AddSection("🔄 Server Options")
+
+Tabs.Rejoin:AddButton({
+    Title = "🔄 Rejoin Same Server",
+    Callback = function()
+        local placeId = game.PlaceId
+        local jobId = game.JobId
+        task.wait(0.5)
+        game:GetService("TeleportService"):TeleportToPlaceInstance(placeId, jobId, player)
+        Fluent:Notify({ Title = "Teleporting", Content = "Rejoining same server!", Duration = 2 })
+    end
+})
+
+Tabs.Rejoin:AddButton({
+    Title = "✨ Rejoin New Server",
+    Callback = function()
+        local placeId = game.PlaceId
+        task.wait(0.5)
+        game:GetService("TeleportService"):Teleport(placeId, player)
+        Fluent:Notify({ Title = "Teleporting", Content = "Joining new server!", Duration = 2 })
+    end
+})
+
+-- ===== SETTINGS TAB =====
+Tabs.Config:AddSection("🌈 Visual Effects")
+
+Tabs.Config:AddToggle("RainbowMode", { Title = "🌈 RGB Rainbow Mode", Default = false }):OnChanged(function(state)
+    States.Rainbow = state
+    if state then
+        CreateRainbowGlow() 
+        Fluent:Notify({ Title = "Activated", Content = "Rainbow Mode ON!", Duration = 2 })
+    else
+        if Window.Root and Window.Root:FindFirstChild("RainbowStroke") then
+            Window.Root.RainbowStroke:Destroy()
+        end
+        local bubbles = game:GetService("CoreGui"):FindFirstChild("BubbleEffects")
+        if bubbles then bubbles:Destroy() end
+        Fluent:Notify({ Title = "Deactivated", Content = "Rainbow Mode OFF!", Duration = 2 })
+    end
+end)
+
+Tabs.Config:AddSection("🎨 Theme")
+
+Tabs.Config:AddDropdown("ThemeSelect", {
+    Title = "Select Theme",
+    Values = {"Dark", "Light", "Aqua"},
+    Default = "Dark",
+    Callback = function(value)
+        Window:ChangeTheme(value)
+        Fluent:Notify({ Title = "Theme", Content = "Changed to " .. value, Duration = 2 })
+    end
+})
+
+Tabs.Config:AddSection("📝 UI Settings")
+
+Tabs.Config:AddSlider("FontSize", {
+    Title = "Font Size",
+    Default = 14,
+    Min = 8,
+    Max = 18,
+    Rounding = 1
+})
+
+Tabs.Config:AddSection("⚙️ Performance")
+
+Tabs.Config:AddButton({
+    Title = "🗑️ Clear Memory",
+    Callback = function()
+        collectgarbage("collect")
+        Fluent:Notify({ Title = "Memory", Content = "Cleared!", Duration = 1 })
+    end
+})
+
+Tabs.Config:AddButton({
+    Title = "❌ Destroy UI",
+    Callback = function()
+        Window:Destroy()
+        local bubbles = game:GetService("CoreGui"):FindFirstChild("BubbleEffects")
+        if bubbles then bubbles:Destroy() end
+    end
+})
+
+-- ===== MINIMIZE SYSTEM =====
+local MiniUI = Instance.new("ScreenGui", game:GetService("CoreGui"))
+local MiniButton = Instance.new("TextButton", MiniUI)
+MiniUI.Name = "SPEEDHUBTECH_Mini"
+MiniUI.Enabled = false
+MiniButton.Size = UDim2.new(0, 60, 0, 30)
+MiniButton.Position = UDim2.new(0, 10, 0.5, 0)
+MiniButton.BackgroundColor3 = Color3.fromRGB(15, 15, 20)
+MiniButton.Text = "HUB"
+MiniButton.TextColor3 = Color3.fromRGB(0, 255, 150)
+MiniButton.Font = Enum.Font.GothamBold
+MiniButton.TextSize = 12
+
+local UICorner = Instance.new("UICorner", MiniButton)
+UICorner.CornerRadius = UDim.new(0, 6)
+
+local UIStroke = Instance.new("UIStroke", MiniButton)
+UIStroke.Color = Color3.fromRGB(0, 255, 150)
+UIStroke.Thickness = 2
+
+MiniButton.MouseButton1Click:Connect(function() 
+    MiniUI.Enabled = false 
+    Window:Minimize() 
+end)
+
+task.spawn(function()
+    while task.wait(0.5) do
+        pcall(function()
+            if Window.Root then MiniUI.Enabled = not Window.Root.Visible end
+        end)
+    end
+end)
+
+-- ===== ANTI-AFK DEFAULT =====
+player.Idled:Connect(function()
+    pcall(function()
+        VirtualUser:CaptureController()
+        VirtualUser:ClickButton2(Vector2.new())
+    end)
+end)
+
+-- ===== MEMORY OPTIMIZATION =====
+task.spawn(function()
+    while true do
+        task.wait(20)
+        pcall(function() collectgarbage("collect") end)
+    end
+end)
+
+Window:SelectTab(1)
+Fluent:Notify({ Title = "✨ SPEEDHUBTECH", Content = "by builder_verifyph - Loaded!", Duration = 3 })
